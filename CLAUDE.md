@@ -29,7 +29,7 @@ Client-side image compression tool. Astro SSG for static HTML + SEO, React islan
 2. Creates Worker from `src/workers/image-worker.ts`
 3. Sends files sequentially via `postMessage`
 4. Worker uses `OffscreenCanvas` + `convertToBlob()` for resize/compress/convert
-5. **Smart compression**: tries multiple quality levels × multiple formats (original + WebP + JPEG for PNG), picks smallest result
+5. **Compression**: `smallest` (default) tries multiple quality levels × multiple formats (original + WebP + JPEG for opaque PNG), picks smallest result; `original` or a specific format never changes the format
 6. Worker posts back blob + metadata, ImageProcessor updates React state
 7. Worker terminated after batch completes
 
@@ -41,7 +41,7 @@ Client-side image compression tool. Astro SSG for static HTML + SEO, React islan
 ### Key Files
 
 - `src/components/ImageProcessor.tsx` — State hub: results[], format, processing, toasts, worker lifecycle
-- `src/workers/image-worker.ts` — Smart compression: `smartCompress()` tries all codec/quality combos
+- `src/workers/image-worker.ts` — Compression: `encodeSmallest()` tries the quality presets for one type; `smallest` compares types
 - `src/lib/format-support.ts` — Format detection, AVIF support probe, constants (MAX_FILE_SIZE, MAX_FILE_COUNT, WORKER_TIMEOUT_MS)
 - `src/lib/download.ts` — Single file download + JSZip bulk download
 - `src/styles/global.css` — Tailwind v4 `@theme` block (dark/gold palette), CSS animations (shimmer, card-enter, progress-ring, etc.)

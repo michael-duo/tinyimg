@@ -168,9 +168,9 @@ export default function DropZone({ onFiles, disabled = false, compact = false }:
             {isDragging ? 'Release to compress' : 'Drop images to compress'}
           </p>
           <p className="text-text-secondary text-sm">
-            or <span className="text-gold/80 underline underline-offset-2 decoration-gold/30">browse files</span> · <span className="text-text-secondary/60">paste from clipboard</span>
+            or <span className="text-gold/80 underline underline-offset-2 decoration-gold/30">browse files</span> · <span className="text-text-secondary">paste from clipboard</span>
           </p>
-          <p className="text-text-secondary/40 text-xs mt-1 tracking-wide">JPEG · PNG · WebP · AVIF · GIF</p>
+          <p className="text-text-secondary text-xs mt-1 tracking-wide">JPEG · PNG · WebP · AVIF · GIF</p>
         </div>
       </div>
     </div>

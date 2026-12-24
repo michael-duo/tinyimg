@@ -15,6 +15,7 @@ interface BgResult {
   originalFile: File;
   status: 'pending' | 'processing' | 'done' | 'error';
   progress: number; // 0–100
+  downloading?: boolean; // fetching the AI model, before the actual removal
   error?: string;
   originalUrl?: string;
   pngBlob?: Blob;
@@ -24,6 +25,9 @@ interface BgResult {
   width?: number;
   height?: number;
 }
+
+// Approximate first-use download, model plus runtime
+const MODEL_SIZE: Record<ModelType, string> = { general: '50 MB', selfie: '3 MB' };
 
 let bgResultCounter = 0;
 
@@ -84,9 +88,11 @@ export default function BackgroundRemover() {
   const abortRef = useRef(false);
   const processingRef = useRef(false);
 
-  // MediaPipe segmenter ref (lazy-loaded only when selfie model selected)
+  // MediaPipe segmenter ref (lazy-loaded on first selfie run)
   const segmenterRef = useRef<Segmenter>(null);
-  const [modelReady, setModelReady] = useState(false);
+  // Models are large, so they only download once the user adds an image
+  const [modelsReady, setModelsReady] = useState<Record<ModelType, boolean>>({ general: false, selfie: false });
+  const modelReady = modelsReady[modelType];
 
   // Revoke object URLs on unmount or clear
   const revokeUrls = useCallback(() => {
@@ -99,43 +105,6 @@ export default function BackgroundRemover() {
       revokeUrls();
     };
   }, [revokeUrls]);
-
-  // Preload model based on selection
-  useEffect(() => {
-    let cancelled = false;
-    const init = async () => {
-      try {
-        if (modelType === 'selfie') {
-          const segmenter = await loadSegmenter();
-          if (!cancelled) {
-            segmenterRef.current = segmenter;
-            setModelReady(true);
-          }
-        } else {
-          // @imgly/background-removal preloads on first use, but we can warm it up
-          const { preload } = await import('@imgly/background-removal');
-          await preload({ model: 'isnet_quint8', device: 'gpu' });
-          if (!cancelled) setModelReady(true);
-        }
-      } catch {
-        // Will retry when user processes
-      }
-    };
-    setModelReady(false);
-    if ('requestIdleCallback' in window) {
-      const id = requestIdleCallback(() => init(), { timeout: 3000 });
-      return () => {
-        cancelled = true;
-        cancelIdleCallback(id);
-      };
-    } else {
-      const id = setTimeout(() => init(), 100);
-      return () => {
-        cancelled = true;
-        clearTimeout(id);
-      };
-    }
-  }, [modelType]);
 
   // Check IndexedDB on mount for transferred image
   useEffect(() => {
@@ -184,9 +153,9 @@ export default function BackgroundRemover() {
   };
 
   // Update progress for a specific result
-  const updateProgress = useCallback((id: string, progress: number) => {
+  const updateProgress = useCallback((id: string, progress: number, downloading = false) => {
     setResults((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, progress: Math.round(progress) } : r))
+      prev.map((r) => (r.id === id ? { ...r, progress: Math.round(progress), downloading } : r))
     );
   }, []);
 
@@ -194,16 +163,18 @@ export default function BackgroundRemover() {
   const removeBackgroundImgly = useCallback(
     async (blob: Blob, id: string): Promise<Blob> => {
       const { removeBackground } = await import('@imgly/background-removal');
-      return removeBackground(blob, {
+      const result = await removeBackground(blob, {
         model: 'isnet_quint8',
         device: 'gpu',
         output: { format: 'image/png', quality: 1 },
-        progress: (_key: string, current: number, total: number) => {
+        progress: (key: string, current: number, total: number) => {
           if (total > 0) {
-            updateProgress(id, (current / total) * 100);
+            updateProgress(id, (current / total) * 100, key.startsWith('fetch:'));
           }
         },
       });
+      setModelsReady((prev) => ({ ...prev, general: true }));
+      return result;
     },
     [updateProgress]
   );
@@ -215,7 +186,7 @@ export default function BackgroundRemover() {
       if (!segmenter) {
         segmenter = await loadSegmenter();
         segmenterRef.current = segmenter;
-        setModelReady(true);
+        setModelsReady((prev) => ({ ...prev, selfie: true }));
       }
 
       // MediaPipe has no progress callback — use fake progress
@@ -514,13 +485,13 @@ export default function BackgroundRemover() {
   );
 
   const modelHint = (
-    <p className="text-center text-xs mt-3 text-text-secondary/50">
+    <p className="text-center text-xs mt-3 text-text-secondary">
       {modelReady ? (
-        <span className="text-success/70">
+        <span className="text-success">
           {modelType === 'general' ? 'General model ready — best for logos, products, objects' : 'Selfie model ready — optimized for people'}
         </span>
       ) : (
-        <span>Loading AI model in background...</span>
+        <span>The AI model (about {MODEL_SIZE[modelType]}) downloads when you add your first image</span>
       )}
     </p>
   );
@@ -552,7 +523,7 @@ export default function BackgroundRemover() {
             />
           </div>
           <p className="text-xs text-text-secondary">
-            Removing background... <span className="text-gold font-medium">{r.progress}%</span>
+            {r.downloading ? 'Downloading AI model...' : 'Removing background...'} <span className="text-gold font-medium">{r.progress}%</span>
           </p>
         </div>
       </div>
@@ -722,7 +693,7 @@ export default function BackgroundRemover() {
           )}
           <button
             onClick={handleClear}
-            className="text-text-secondary/50 hover:text-error text-sm cursor-pointer transition-colors"
+            className="text-text-secondary hover:text-error text-sm cursor-pointer transition-colors"
           >
             Clear
           </button>
@@ -745,13 +716,6 @@ export default function BackgroundRemover() {
 
       {/* Add more */}
       <DropZone onFiles={handleFiles} disabled={isProcessing} compact />
-
-      {/* Model status */}
-      {!modelReady && (
-        <p className="text-center text-xs mt-3 text-text-secondary/50">
-          Loading AI model in background...
-        </p>
-      )}
     </div>
   );
 }
@@ -801,10 +765,10 @@ function BgResultCard({ result, index, onDownloadPng, onDownloadWebp, onTransfer
       <div className="flex-1 min-w-0">
         <p className="text-text-primary text-sm font-medium truncate">{result.originalFile.name}</p>
         {result.status === 'processing' && (
-          <span className="text-gold text-xs">Removing background... {result.progress}%</span>
+          <span className="text-gold text-xs">{result.downloading ? 'Downloading AI model...' : 'Removing background...'} {result.progress}%</span>
         )}
         {result.status === 'pending' && (
-          <span className="text-text-secondary/50 text-xs">Queued</span>
+          <span className="text-text-secondary text-xs">Queued</span>
         )}
         {result.status === 'error' && (
           <span className="text-error text-xs">{result.error ?? 'Failed'}</span>

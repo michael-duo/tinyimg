@@ -30,16 +30,16 @@
 
 <p align="center">
   <a href="https://tinyimg.michaelit.dev/">
-    <img src="https://raw.githubusercontent.com/michael-duo/tinyimg/main/public/og-image.png" alt="TinyIMG — Compress & Convert" width="100%" />
+    <img src="https://raw.githubusercontent.com/michael-duo/tinyimg/main/public/og-image.jpg" alt="TinyIMG — Compress & Convert" width="100%" />
   </a>
 </p>
 
 <p align="center">
   <a href="https://tinyimg.michaelit.dev/edit">
-    <img src="https://raw.githubusercontent.com/michael-duo/tinyimg/main/public/og-edit.webp" alt="Image Editor" width="49%" />
+    <img src="https://raw.githubusercontent.com/michael-duo/tinyimg/main/public/og-edit.jpg" alt="Image Editor" width="49%" />
   </a>
   <a href="https://tinyimg.michaelit.dev/remove-bg">
-    <img src="https://raw.githubusercontent.com/michael-duo/tinyimg/main/public/og-removebg.webp" alt="Background Remover" width="49%" />
+    <img src="https://raw.githubusercontent.com/michael-duo/tinyimg/main/public/og-removebg.jpg" alt="Background Remover" width="49%" />
   </a>
 </p>
 
@@ -50,7 +50,7 @@ Most image tools upload your files to a server. TinyIMG doesn't. Every operation
 ## Features
 
 ### Compress & Convert
-- **Smart compression** — automatically tries multiple quality levels across formats (original, WebP, JPEG) and picks the smallest output
+- **Smart compression** — by default tries multiple quality levels across formats (original, WebP, JPEG) and picks the smallest output; pick a format to keep it fixed
 - **Batch processing** — drop up to 50 files at once
 - **Format conversion** — JPEG, PNG, WebP, AVIF
 - **Quality & resize controls** — adjustable quality slider and max-width downscaling
@@ -105,7 +105,7 @@ Browser (zero server)
 **Key design decisions:**
 - **Island architecture** — static `.astro` components ship zero JS; React islands hydrate only when needed
 - **Worker-per-batch** — a short-lived Web Worker is spawned for each compression batch, then terminated
-- **Smart codec selection** — the worker tries every codec/quality combination and returns the smallest result
+- **Smart codec selection** — in "Smallest" mode the worker tries every codec/quality combination and returns the smallest result; any other choice keeps the chosen format
 - **No server dependency** — all processing uses browser APIs (Canvas, Web Worker, WebAssembly)
 
 ## Deployment

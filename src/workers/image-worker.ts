@@ -2,7 +2,7 @@ export interface ProcessMessage {
   type: 'process';
   file: File;
   settings: {
-    format: string;  // MIME type or 'original'
+    format: string;  // MIME type, 'original' (keep input format) or 'smallest' (any format)
     maxWidth?: number;
     quality?: number | 'auto';
   };
@@ -15,7 +15,7 @@ export interface ResultMessage {
   newSize: number;
   width: number;
   height: number;
-  /** The actual output MIME type (may differ from requested if smart picked a better one) */
+  /** The actual output MIME type (only differs from the input or requested type for 'smallest') */
   actualFormat: string;
 }
 
@@ -26,7 +26,7 @@ export interface ErrorMessage {
 
 /**
  * Quality presets per format — aggressive but visually acceptable.
- * Multiple levels tried from low to high; pick the first that's smaller than original.
+ * All levels are tried and the smallest result wins.
  */
 const QUALITY_LEVELS: Record<string, number[]> = {
   'image/jpeg': [0.70, 0.78, 0.85],
@@ -47,47 +47,36 @@ async function tryEncode(
   return canvas.convertToBlob(opts);
 }
 
-/**
- * Smart compress: try multiple quality levels + WebP alternative.
- * Pick the smallest result that's still smaller than original.
- */
-async function smartCompress(
-  canvas: OffscreenCanvas,
-  requestedType: string,
-): Promise<Blob> {
-  const candidates: Blob[] = [];
-
-  // 1. Try requested format at multiple quality levels
-  const levels = QUALITY_LEVELS[requestedType];
-  if (levels) {
-    // Start with lowest quality (most aggressive) first
-    for (const q of levels) {
-      candidates.push(await tryEncode(canvas, requestedType, q));
-    }
-  } else {
-    // PNG or unknown — just encode as-is
-    candidates.push(await tryEncode(canvas, requestedType));
+/** Encode at every quality preset for the type, return the smallest result */
+async function encodeSmallest(canvas: OffscreenCanvas, type: string): Promise<Blob> {
+  const levels: (number | undefined)[] = QUALITY_LEVELS[type] ?? [undefined];
+  let best: Blob | null = null;
+  for (const q of levels) {
+    const blob = await tryEncode(canvas, type, q);
+    if (!best || blob.size < best.size) best = blob;
   }
+  return best!;
+}
 
-  // 2. Always try WebP as alternative (often significantly smaller)
-  if (requestedType !== 'image/webp') {
-    const webpLevels = QUALITY_LEVELS['image/webp']!;
-    for (const q of webpLevels) {
-      candidates.push(await tryEncode(canvas, 'image/webp', q));
-    }
+/** Draw the bitmap; JPEG has no alpha, so transparent areas become white instead of black */
+function render(bitmap: ImageBitmap, width: number, height: number, onWhite: boolean): OffscreenCanvas {
+  const canvas = new OffscreenCanvas(width, height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Failed to get canvas context');
+  if (onWhite) {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, width, height);
   }
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  return canvas;
+}
 
-  // 3. For PNG input, also try JPEG (drops alpha but much smaller for photos)
-  if (requestedType === 'image/png') {
-    const jpegLevels = QUALITY_LEVELS['image/jpeg']!;
-    for (const q of jpegLevels) {
-      candidates.push(await tryEncode(canvas, 'image/jpeg', q));
-    }
+function hasTransparency(canvas: OffscreenCanvas): boolean {
+  const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 255) return true;
   }
-
-  // 4. Pick the smallest candidate
-  candidates.sort((a, b) => a.size - b.size);
-  return candidates[0];
+  return false;
 }
 
 self.onmessage = async (e: MessageEvent<ProcessMessage>) => {
@@ -105,18 +94,32 @@ self.onmessage = async (e: MessageEvent<ProcessMessage>) => {
       height = Math.round(height * ratio);
     }
 
-    // 3. Draw to OffscreenCanvas
-    const canvas = new OffscreenCanvas(width, height);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Failed to get canvas context');
-    ctx.drawImage(bitmap, 0, 0, width, height);
-    bitmap.close();
+    // 3. Draw and compress. Only 'smallest' may change the format on its own.
+    const smallest = settings.format === 'smallest';
+    const requestedType = smallest || settings.format === 'original' ? file.type : settings.format;
+    const canvas = render(bitmap, width, height, requestedType === 'image/jpeg');
+    const encode = (c: OffscreenCanvas, type: string) =>
+      typeof settings.quality === 'number'
+        ? tryEncode(c, type, settings.quality / 100)
+        : encodeSmallest(c, type);
 
-    // 4. Compress — manual quality or smart auto
-    const requestedType = settings.format === 'original' ? file.type : settings.format;
-    const blob = (typeof settings.quality === 'number')
-      ? await tryEncode(canvas, requestedType, settings.quality / 100)
-      : await smartCompress(canvas, requestedType);
+    const candidates = [await encode(canvas, requestedType)];
+    if (smallest) {
+      if (requestedType !== 'image/webp') candidates.push(await encode(canvas, 'image/webp'));
+      if (requestedType === 'image/png' && !hasTransparency(canvas)) {
+        candidates.push(await encode(canvas, 'image/jpeg'));
+      }
+    } else if (candidates[0].type !== requestedType) {
+      // convertToBlob() silently falls back to PNG for types the browser can't encode
+      const name = requestedType.replace('image/', '').toUpperCase();
+      throw new Error(`Can't save as ${name} here. Pick another output format.`);
+    }
+
+    // 4. Never return something bigger than the original when the original already fits
+    const resized = width !== bitmap.width;
+    if (!resized && (smallest || file.type === requestedType)) candidates.push(file);
+    bitmap.close();
+    const blob = candidates.reduce((a, b) => (b.size < a.size ? b : a));
 
     const response: ResultMessage = {
       type: 'result',

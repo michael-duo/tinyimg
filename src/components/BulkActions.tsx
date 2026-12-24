@@ -47,14 +47,14 @@ export default function BulkActions({ results, onClear, totalProcessed, totalFil
         {doneResults.length > 1 && (
           <button
             onClick={handleDownloadAll}
-            className="btn-shine bg-gold hover:bg-gold-light text-bg-primary text-xs font-bold px-4 py-2 rounded-md transition-all duration-200 cursor-pointer"
+            className="btn-shine bg-gold hover:bg-gold-light text-bg-primary text-xs font-bold px-4 py-2 rounded-md whitespace-nowrap transition-all duration-200 cursor-pointer"
           >
             ↓ Save All
           </button>
         )}
         <button
           onClick={onClear}
-          className="text-text-secondary/50 hover:text-error text-sm cursor-pointer transition-colors"
+          className="text-text-secondary hover:text-error text-sm cursor-pointer transition-colors"
         >
           Clear
         </button>

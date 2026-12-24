@@ -4,11 +4,11 @@ import Layout from '../layouts/Layout.astro';
 
 <Layout
   title="Privacy Policy | TinyIMG"
-  description="TinyIMG privacy policy — your images never leave your device. No uploads, no tracking, no accounts."
+  description="TinyIMG privacy policy — your images never leave your device. No uploads, no cookies, no accounts."
 >
   <main class="max-w-2xl mx-auto px-6 py-16">
     <h1 class="text-3xl font-bold text-white mb-2">Privacy Policy</h1>
-    <p class="text-text-secondary text-sm mb-10">Last updated: March 2026</p>
+    <p class="text-text-secondary text-sm mb-10">Last updated: December 2026</p>
 
     <div class="space-y-8 text-sm text-text-secondary leading-relaxed">
 
@@ -25,9 +25,9 @@ import Layout from '../layouts/Layout.astro';
         <h2 class="text-base font-semibold text-white mb-3">No data collection</h2>
         <ul class="space-y-2 list-disc list-inside marker:text-gold/50">
           <li>No cookies are set by TinyIMG.</li>
-          <li>No analytics or tracking scripts are loaded.</li>
+          <li>Page visits are measured with Cloudflare Web Analytics, which uses no cookies (see below).</li>
           <li>No account or sign-up is required.</li>
-          <li>No personal information is collected or stored.</li>
+          <li>TinyIMG does not ask for or store any personal information.</li>
         </ul>
       </section>
 
@@ -48,6 +48,16 @@ import Layout from '../layouts/Layout.astro';
           (IP address, browser type, pages visited) as described in the
           <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener noreferrer" class="text-gold hover:text-gold-light underline underline-offset-2 transition-colors">Cloudflare Privacy Policy</a>.
           TinyIMG itself does not have access to these logs.
+        </p>
+        <p class="mt-2">
+          Cloudflare Web Analytics loads a small script that reports page views and page speed. It does not use
+          cookies or local storage, and it never sees your images. See
+          <a href="https://developers.cloudflare.com/web-analytics/about/" target="_blank" rel="noopener noreferrer" class="text-gold hover:text-gold-light underline underline-offset-2 transition-colors">how it works</a>.
+        </p>
+        <p class="mt-2">
+          The AI features (background removal, face blur, smart crop) download their models and runtime the first
+          time you use them, from staticimgly.com (IMG.LY), cdn.jsdelivr.net (jsDelivr) and storage.googleapis.com
+          (Google). Those hosts see a normal file request, including your IP address. Your images are not sent to them.
         </p>
         <p class="mt-2">
           Google Fonts are loaded from Google's servers to render the Inter and DM Serif Display typefaces.

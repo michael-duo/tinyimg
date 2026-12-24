@@ -1,0 +1,26 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+---
+<Layout title="Page not found | TinyIMG" description="This page doesn't exist.">
+  <div class="noise-bg">
+    <Header />
+
+    <section class="px-6 md:px-10 pt-24 pb-16">
+      <div class="max-w-2xl mx-auto text-center">
+        <p class="text-gold text-xs font-semibold tracking-widest uppercase">404</p>
+        <h1 class="font-display text-3xl md:text-4xl text-white mt-3 mb-4">Page not found</h1>
+        <p class="text-text-secondary text-lg mb-8">The link may be old or mistyped.</p>
+        <a
+          href="/"
+          class="btn-shine inline-flex items-center gap-2 bg-gold hover:bg-gold-light text-bg-primary font-semibold px-8 py-3.5 rounded-xl transition-all duration-300 text-sm tracking-wide"
+        >
+          Compress images
+        </a>
+      </div>
+    </section>
+
+    <Footer />
+  </div>
+</Layout>

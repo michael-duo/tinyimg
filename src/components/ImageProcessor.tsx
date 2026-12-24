@@ -22,6 +22,7 @@ let toastCounter = 0;
 let resultCounter = 0;
 
 const FORMAT_LABELS: Record<string, string> = {
+  smallest: 'Smallest',
   original: 'Same format',
   'image/webp': 'WebP',
   'image/jpeg': 'JPEG',
@@ -29,8 +30,13 @@ const FORMAT_LABELS: Record<string, string> = {
   'image/avif': 'AVIF',
 };
 
+/** Expected MIME type before the worker reports the real one */
+function resolveOutputType(file: File, format: string): string {
+  return format === 'original' || format === 'smallest' ? file.type : format;
+}
+
 export default function ImageProcessor() {
-  const [format, setFormat] = useState('original');
+  const [format, setFormat] = useState('smallest');
   const [quality, setQuality] = useState<number | 'auto'>('auto');
   const [maxWidth, setMaxWidth] = useState(0);
   const [results, setResults] = useState<FileResult[]>([]);
@@ -84,7 +90,7 @@ export default function ImageProcessor() {
   );
 
   const processFiles = useCallback(
-    async (files: File[]) => {
+    async (files: File[], format: string, replace = false) => {
       if (files.length === 0) return;
       setIsProcessing(true);
       if (workerRef.current) workerRef.current.terminate();
@@ -93,14 +99,14 @@ export default function ImageProcessor() {
 
       const newResults: FileResult[] = files.map((file) => ({
         id: String(++resultCounter), originalFile: file, blob: null, sizes: null, dimensions: null,
-        status: 'pending', error: null, outputFormat: format === 'original' ? file.type : format,
+        status: 'pending', error: null, outputFormat: resolveOutputType(file, format),
         isAnimatedGif: file.type === 'image/gif',
       }));
-      setResults((prev) => [...prev, ...newResults]);
+      setResults((prev) => (replace ? newResults : [...prev, ...newResults]));
 
       for (const entry of newResults) {
         const file = entry.originalFile;
-        const outputFormat = format === 'original' ? file.type : format;
+        const outputFormat = resolveOutputType(file, format);
         setResults((prev) => prev.map((r) => r.id === entry.id ? { ...r, status: 'processing' } : r));
 
         const res = await new Promise<{ blob: Blob; originalSize: number; newSize: number; width: number; height: number; actualFormat?: string } | { error: string }>((resolve) => {
@@ -123,13 +129,20 @@ export default function ImageProcessor() {
       }
       worker.terminate(); workerRef.current = null; setIsProcessing(false);
     },
-    [format, quality, maxWidth]
+    [quality, maxWidth]
   );
 
   const handleFiles = useCallback((files: File[]) => {
     const accepted = validateFiles(files);
-    if (accepted.length > 0) processFiles(accepted);
-  }, [validateFiles, processFiles]);
+    if (accepted.length > 0) processFiles(accepted, format);
+  }, [validateFiles, processFiles, format]);
+
+  // Changing the output after files were added re-runs them, so downloads match the selected format
+  const handleFormatChange = (next: string) => {
+    if (next === format) return;
+    setFormat(next);
+    processFiles(results.map((r) => r.originalFile), next, true);
+  };
 
   useEffect(() => {
     getImage().then((transferred) => {
@@ -166,14 +179,14 @@ export default function ImageProcessor() {
           <DropZone onFiles={handleFiles} disabled={isProcessing} />
 
           {/* Format pills */}
-          <div className="flex items-center justify-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
             <span className="text-text-secondary text-xs font-medium">Output:</span>
-            <div className="flex gap-1.5 bg-bg-primary/60 border border-border rounded-xl p-1">
-              {['original', ...outputFormats].map((fmt) => (
+            <div className="flex flex-wrap justify-center gap-0.5 sm:gap-1.5 bg-bg-primary/60 border border-border rounded-xl p-1">
+              {['smallest', 'original', ...outputFormats].map((fmt) => (
                 <button
                   key={fmt}
                   onClick={() => setFormat(fmt)}
-                  className={`text-xs px-3.5 py-1.5 rounded-lg transition-all duration-200 cursor-pointer ${
+                  className={`text-xs px-1.5 sm:px-3.5 py-1.5 rounded-lg transition-all duration-200 cursor-pointer ${
                     format === fmt
                       ? 'bg-gold text-bg-primary font-semibold shadow-sm'
                       : 'text-text-secondary hover:text-text-primary'
@@ -242,14 +255,15 @@ export default function ImageProcessor() {
       {hasResults && (
         <div className="max-w-2xl mx-auto">
           {/* Compact format pills (always visible) */}
-          <div className="flex items-center justify-center gap-3 mb-4">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 mb-4">
             <span className="text-text-secondary text-xs font-medium">Output:</span>
-            <div className="flex gap-1.5 bg-bg-primary/60 border border-border rounded-xl p-1">
-              {['original', ...outputFormats].map((fmt) => (
+            <div className="flex flex-wrap justify-center gap-0.5 sm:gap-1.5 bg-bg-primary/60 border border-border rounded-xl p-1">
+              {['smallest', 'original', ...outputFormats].map((fmt) => (
                 <button
                   key={fmt}
-                  onClick={() => setFormat(fmt)}
-                  className={`text-xs px-3.5 py-1.5 rounded-lg transition-all duration-200 cursor-pointer ${
+                  onClick={() => handleFormatChange(fmt)}
+                  disabled={isProcessing}
+                  className={`text-xs px-1.5 sm:px-3.5 py-1.5 rounded-lg transition-all duration-200 cursor-pointer ${
                     format === fmt
                       ? 'bg-gold text-bg-primary font-semibold shadow-sm'
                       : 'text-text-secondary hover:text-text-primary'

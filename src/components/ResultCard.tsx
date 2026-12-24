@@ -57,7 +57,7 @@ export default function ResultCard({ result, index }: ResultCardProps) {
 
   return (
     <div
-      className="card-enter flex items-center gap-4 py-3.5 border-b border-white/5 last:border-b-0"
+      className="card-enter flex flex-wrap sm:flex-nowrap items-center gap-x-4 gap-y-2.5 py-3.5 border-b border-white/5 last:border-b-0"
       style={{ animationDelay: `${index * 40}ms` }}
     >
       {/* Thumbnail */}
@@ -71,7 +71,7 @@ export default function ResultCard({ result, index }: ResultCardProps) {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           <p className="text-text-primary text-sm font-medium truncate">{originalFile.name}</p>
-          {result.isAnimatedGif && status === 'done' && (
+          {result.isAnimatedGif && status === 'done' && outputFormat !== 'image/gif' && (
             <span className="shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
               First frame only
             </span>
@@ -81,7 +81,7 @@ export default function ResultCard({ result, index }: ResultCardProps) {
           <span className="text-gold text-xs">Compressing...</span>
         )}
         {status === 'pending' && (
-          <span className="text-text-secondary/50 text-xs">Queued</span>
+          <span className="text-text-secondary text-xs">Queued</span>
         )}
         {status === 'error' && (
           <span className="text-error text-xs">{error ?? 'Failed'}</span>
@@ -90,37 +90,41 @@ export default function ResultCard({ result, index }: ResultCardProps) {
 
       {/* Status / sizes */}
       {status === 'done' && sizes && (
-        <div className="flex items-center gap-3 shrink-0">
-          <span className="text-text-secondary text-sm">{formatSize(sizes.original)}</span>
-          <span className="text-gold/40">→</span>
-          <span className="text-white text-sm font-semibold">{formatSize(sizes.compressed)}</span>
-          {!grew && savedPercent > 0 && (
-            <span className="count-up text-success text-xs font-bold bg-success/10 px-2 py-1 rounded-md">-{savedPercent}%</span>
-          )}
-          {grew && (
-            <span className="text-error text-xs font-bold bg-error/10 px-2 py-1 rounded-md">+{Math.abs(savedPercent)}%</span>
-          )}
-          <button
-            onClick={handleDownload}
-            className="btn-shine bg-gold hover:bg-gold-light text-bg-primary text-xs font-bold px-3.5 py-1.5 rounded-md transition-all duration-200 cursor-pointer"
-            aria-label={`Download ${originalFile.name}`}
-          >
-            Save
-          </button>
-          <button
-            onClick={() => handleTransfer('/edit')}
-            className="text-xs px-2.5 py-1.5 rounded-md text-text-secondary hover:text-text-primary bg-white/5 hover:bg-white/8 transition-all duration-200 cursor-pointer"
-            aria-label={`Edit ${originalFile.name}`}
-          >
-            Edit
-          </button>
-          <button
-            onClick={() => handleTransfer('/remove-bg')}
-            className="text-xs px-2.5 py-1.5 rounded-md text-text-secondary hover:text-text-primary bg-white/5 hover:bg-white/8 transition-all duration-200 cursor-pointer"
-            aria-label={`Remove background from ${originalFile.name}`}
-          >
-            BG
-          </button>
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-2.5 shrink-0 w-full sm:w-auto">
+          <div className="flex items-center gap-3 whitespace-nowrap">
+            <span className="text-text-secondary text-sm">{formatSize(sizes.original)}</span>
+            <span className="text-gold/40">→</span>
+            <span className="text-white text-sm font-semibold">{formatSize(sizes.compressed)}</span>
+            {!grew && savedPercent > 0 && (
+              <span className="count-up text-success text-xs font-bold bg-success/10 px-2 py-1 rounded-md">-{savedPercent}%</span>
+            )}
+            {grew && (
+              <span className="text-error text-xs font-bold bg-error/10 px-2 py-1 rounded-md">+{Math.abs(savedPercent)}%</span>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleDownload}
+              className="btn-shine bg-gold hover:bg-gold-light text-bg-primary text-xs font-bold px-3.5 py-1.5 rounded-md transition-all duration-200 cursor-pointer"
+              aria-label={`Download ${originalFile.name}`}
+            >
+              Save
+            </button>
+            <button
+              onClick={() => handleTransfer('/edit')}
+              className="text-xs px-2.5 py-1.5 rounded-md text-text-secondary hover:text-text-primary bg-white/5 hover:bg-white/8 transition-all duration-200 cursor-pointer"
+              aria-label={`Edit ${originalFile.name}`}
+            >
+              Edit
+            </button>
+            <button
+              onClick={() => handleTransfer('/remove-bg')}
+              className="text-xs px-2.5 py-1.5 rounded-md text-text-secondary hover:text-text-primary bg-white/5 hover:bg-white/8 transition-all duration-200 cursor-pointer"
+              aria-label={`Remove background from ${originalFile.name}`}
+            >
+              BG
+            </button>
+          </div>
         </div>
       )}
 

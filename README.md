@@ -1,3 +1,5 @@
+> **Retired on 2026-12-25.** tinyimg.michaelit.dev now redirects to [MichaelIT Tools](https://tools.michaelit.dev/tools/image-tools/). The code is kept here. To bring the site back, delete `public/_redirects`.
+
 <p align="center">
   <img src="https://raw.githubusercontent.com/michael-duo/tinyimg/main/public/logo.webp" alt="TinyIMG" width="80" height="80" />
 </p>
